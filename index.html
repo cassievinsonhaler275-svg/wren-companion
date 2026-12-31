@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WREN | Your Companion</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#0c171b;color:#f2f7f6;
+ font-family:Arial,sans-serif;padding:24px 18px;
+ min-height:100vh;text-align:center
+}
+header{color:#7de1d4;font-size:30px;font-weight:bold;
+ letter-spacing:5px;margin-top:24px}
+.tagline{color:#a8c3c0;font-size:14px;margin:10px}
+.avatar{
+ width:120px;height:120px;border-radius:50%;
+ background:linear-gradient(145deg,#24565b,#10282d);
+ border:2px solid #69d8cb;margin:40px auto 20px;
+ display:grid;place-items:center;font-size:48px
+}
+h2{font-size:23px;margin-bottom:8px}
+#status{color:#7de1d4;margin:15px}
+#reply{
+ background:#172b30;border:1px solid #315158;
+ border-radius:18px;padding:22px;margin:25px auto;
+ min-height:100px;max-width:480px;line-height:1.6
+}
+button{
+ border:0;border-radius:12px;padding:15px 20px;
+ font-size:15px;font-weight:bold;margin:6px;
+ background:#65d8ca;color:#092023
+}
+.secondary{background:#263a40;color:white}
+.danger{background:#713d43;color:white}
+button:disabled{opacity:.4}
+small{color:#9aafad;display:block;margin:18px}
+</style>
+</head>
+<body>
+<header>WREN</header>
+<div class="tagline">YOUR COMPANION. YOUR MEMORY. YOUR ADVOCATE.</div>
+
+<div class="avatar">♙</div>
+<h2>Hey, Cassie.</h2>
+<div id="status">Ready when you are.</div>
+
+<div id="reply">
+I'm here whenever you need me.
+Say "Hey Wren" to call me.
+</div>
+
+<button id="start">START LISTENING</button>
+<button class="secondary" id="pause">HOLD ON</button>
+<button class="danger" id="stop">MUTE</button>
+
+<small>Wren is currently a voice prototype. No medical information is uploaded.</small>
+
+<script>
+const statusEl=document.getElementById("status");
+const reply=document.getElementById("reply");
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null;
+let active=false;
+let paused=false;
+let speaking=false;
+
+function say(message){
+ reply.textContent=message;
+ if(!("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ const voice=new SpeechSynthesisUtterance(message);
+ voice.rate=.95;
+ voice.pitch=.85;
+ voice.onend=()=>{speaking=false};
+ speaking=true;
+ speechSynthesis.speak(voice);
+}
+
+function start(){
+ if(!SpeechRecognition){
+  statusEl.textContent="Speech recognition unavailable in this browser.";
+  return;
+ }
+ if(active)return;
+ recognition=new SpeechRecognition();
+ recognition.lang="en-US";
+ recognition.continuous=true;
+ recognition.interimResults=false;
+ recognition.onresult=(event)=>{
+  const text=event.results[event.results.length-1][0].transcript.trim();
+  const words=text.toLowerCase();
+  if(words.includes("wren hold on")||words.includes("wren pause")){
+   pause();return;
+  }
+  if(words.includes("wren mute")){
+   mute();return;
+  }
+  if(!paused && /\bwren\b/i.test(text)){
+   const request=text.replace(/hey\s*wren/ig,"")
+    .replace(/\bwren\b/ig,"").trim();
+   if(request){
+    say("I'm listening. You said: "+request+
+    ". This is our first voice prototype.");
+   }else{
+    say("I'm here, Cassie. What do you need?");
+   }
+  }
+ };
+ recognition.onerror=(event)=>{
+  statusEl.textContent="Voice status: "+event.error;
+ };
+ recognition.onend=()=>{
+  if(active && !paused){
+   try{recognition.start()}catch(e){}
+  }
+ };
+ active=true;paused=false;
+ statusEl.textContent="Listening for Wren. Keep this page open.";
+ try{recognition.start()}catch(e){}
+}
+
+function pause(){
+ paused=true;
+ if(recognition)recognition.stop();
+ speechSynthesis.cancel();
+ speaking=false;
+ statusEl.textContent="Paused. Say START LISTENING when ready.";
+ reply.textContent="I'll wait until you call me again.";
+}
+
+function mute(){
+ active=false;paused=false;
+ if(recognition)recognition.stop();
+ speechSynthesis.cancel();
+ speaking=false;
+ statusEl.textContent="Microphone off.";
+ reply.textContent="I'm quiet now. Tap START LISTENING when you need me.";
+}
+
+document.getElementById("start").onclick=start;
+document.getElementById("pause").onclick=pause;
+document.getElementById("stop").onclick=mute;
+</script>
+</body>
+</html>
